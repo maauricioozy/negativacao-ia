@@ -1,0 +1,29 @@
+services:
+  listener:
+    build: .
+    container_name: negativacao-listener
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./termos_processados:/app/termos_processados
+      - ./config.yaml:/app/config.yaml:ro
+      - ./google-ads-contentdoc.yaml:/app/google-ads-contentdoc.yaml:ro
+      - ./google-ads-ethos.yaml:/app/google-ads-ethos.yaml:ro
+      - ./credentials.json:/app/credentials.json:ro
+
+  analyzer:
+    build: .
+    container_name: negativacao-analyzer
+    profiles: ["cron"]
+    env_file: .env
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: python main.py
+    volumes:
+      - ./termos_processados:/app/termos_processados
+      - ./config.yaml:/app/config.yaml:ro
+      - ./google-ads-contentdoc.yaml:/app/google-ads-contentdoc.yaml:ro
+      - ./google-ads-ethos.yaml:/app/google-ads-ethos.yaml:ro
+      - ./credentials.json:/app/credentials.json:ro

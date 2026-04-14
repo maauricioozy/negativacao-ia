@@ -1,0 +1,26 @@
+# Credenciais (NUNCA commitar)
+.env
+credentials.json
+google-ads-*.yaml
+!google-ads.example.yaml
+config.yaml
+!config.example.yaml
+
+# Dados processados
+termos_processados/*.json
+!termos_processados/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+# Google Ads API
+google-ads>=29.0.0
+
+# Google Drive API
+google-api-python-client>=2.100.0
+google-auth>=2.27.0
+
+# AI Analysis
+anthropic>=0.39.0
+
+# Utilities
+python-dotenv>=1.0.0
+pyyaml>=6.0.0
+requests>=2.31.0

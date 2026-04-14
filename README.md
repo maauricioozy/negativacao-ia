@@ -1,0 +1,99 @@
+# Negativação IA de Termos de Pesquisa
+
+Sistema automatizado que analisa termos de pesquisa do Google Ads com IA
+(Claude Sonnet), detecta gasto desperdiçado e te envia uma mensagem no
+Telegram com sugestões de negativação — com botões pra aprovar, selecionar
+parcialmente ou ignorar.
+
+**Sem precisar abrir o Google Ads.** Revisa e aprova em 30 segundos por conta,
+direto do celular.
+
+## Funcionalidades
+
+- Roda 1x por semana por cliente (distribui carga seg-sex)
+- Análise com contexto real do cliente (reuniões Zoom + WhatsApp via Drive)
+- Histórico de decisões: a IA aprende com suas aprovações e rejeições
+- Detecção de padrões n-gram: negativa fragmento recorrente em vez de termo por termo
+- Match type inteligente (PHRASE vs EXACT) decidido pela IA
+- Conflict detection: não sugere negativo que bloquearia keyword positiva ativa
+- Keywords protegidas: termos críticos vão pra DÚVIDA, nunca aprovação automática
+- Savings tracking: acumula quanto economizou por cliente
+- Docker-compose pronto (analyzer via cron + listener 24/7)
+
+## Setup
+
+Cole o arquivo `SETUP.md` (na raiz do projeto, um nível acima) no Claude Code.
+Ele te guia passo a passo.
+
+## Stack
+
+- Python 3.13
+- Google Ads API (google-ads>=29.0.0)
+- Anthropic SDK (claude-sonnet-4-5-20250929)
+- Telegram Bot API (requests puro, sem dependência extra)
+- Docker + docker-compose
+- Google Drive API (opcional, pra contexto)
+
+## Arquitetura
+
+```
+┌─────────────────────────────────────────┐
+│  Cron (seg-sex 06:00)                   │
+│         │                               │
+│         ▼                               │
+│  main.py ──► Google Ads API             │
+│         │    (search terms)             │
+│         │                               │
+│         ├──► Google Drive API           │
+│         │    (zoom + whatsapp)          │
+│         │                               │
+│         ├──► Claude API                 │
+│         │    (analise)                  │
+│         │                               │
+│         └──► Telegram API               │
+│              (msg com botoes)           │
+└─────────────────────────────────────────┘
+
+┌─────────────────────────────────────────┐
+│  Listener (24/7)                        │
+│         │                               │
+│         ▼                               │
+│  Telegram getUpdates (long polling)     │
+│         │                               │
+│         ├──► callback_query             │
+│         │    (Aprovar/Selecionar/      │
+│         │     Ignorar)                  │
+│         │                               │
+│         └──► Google Ads API             │
+│              (aplica negativos)         │
+└─────────────────────────────────────────┘
+```
+
+## Estrutura
+
+```
+code/
+├── main.py                    # Entry do analyzer (cron diario)
+├── polling/
+│   └── listener.py            # Long polling 24/7 do Telegram
+├── src/
+│   ├── google_ads_client.py   # Query search terms + apply negatives
+│   ├── ai_analyzer.py         # Prompt + Claude API + conflict detection
+│   ├── context_builder.py     # Le Zoom + WhatsApp do Drive
+│   ├── term_tracker.py        # JSON por cliente (aprovados/rejeitados)
+│   ├── ngram_analyzer.py      # Detecta padroes recorrentes
+│   └── telegram_bot.py        # Envia mensagens com botoes inline
+├── termos_processados/        # JSON de estado (criado em runtime)
+├── config.example.yaml
+├── .env.example
+├── google-ads.example.yaml
+├── Dockerfile
+├── docker-compose.yml
+└── requirements.txt
+```
+
+## Licença
+
+Uso livre para a comunidade Invictus. Compartilhe, adapte, melhore.
+
+Feito por Mauricio Ribeiro — presente para a comunidade.

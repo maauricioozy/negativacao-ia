@@ -1,0 +1,16 @@
+# ============================================================
+#  Google Ads API - credenciais do OAuth
+# ============================================================
+#
+# Copie este arquivo para google-ads-minhaagencia.yaml (um por agencia).
+# Gere o refresh_token com o script oficial da Google:
+# https://developers.google.com/google-ads/api/docs/oauth/cloud-project
+#
+# Formato padrao do SDK google-ads Python.
+
+developer_token: SEU_DEVELOPER_TOKEN_AQUI
+client_id: XXXXXXXXXXXX.apps.googleusercontent.com
+client_secret: SEU_CLIENT_SECRET_AQUI
+refresh_token: SEU_REFRESH_TOKEN_AQUI
+login_customer_id: "0000000000"   # MCC ID sem tracos
+use_proto_plus: True

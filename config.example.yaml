@@ -1,0 +1,88 @@
+# ============================================================
+#  NEGATIVACAO IA - Config principal
+# ============================================================
+#
+# Copie este arquivo para config.yaml e ajuste aos seus clientes.
+# Cada cliente roda 1x por semana no dia definido.
+# Distribua os clientes pelos dias para balancear carga da IA.
+
+# -------------------------------------------
+# Google Ads MCC - uma entrada por agencia
+# -------------------------------------------
+google_ads:
+  minhaagencia:
+    login_customer_id: "000-000-0000"        # Seu MCC ID (com tracos)
+    config_file: "google-ads-minhaagencia.yaml"
+
+# -------------------------------------------
+# Telegram - grupo/chat por agencia
+# -------------------------------------------
+telegram:
+  minhaagencia:
+    bot_token_env: "TELEGRAM_BOT_TOKEN_MINHAAGENCIA"
+    chat_id: "-0000000000"                   # ID do grupo (com sinal de menos)
+
+# -------------------------------------------
+# Configuracoes de analise
+# -------------------------------------------
+analise:
+  dias_lookback: 7                           # Cada cliente roda 1x/semana, entao 7 dias
+  modelo_ia: "claude-sonnet-4-5-20250929"
+  max_tokens_resposta: 4000
+  match_type_padrao: "PHRASE"                # PHRASE ou EXACT
+  delay_entre_clientes_min: 0                # Minutos entre clientes (0 = rajada)
+
+# -------------------------------------------
+# Deteccao de padroes recorrentes (n-gram)
+# -------------------------------------------
+ngram:
+  min_frequency: 2                           # Minimo de termos para detectar padrao
+  max_results: 15
+
+# -------------------------------------------
+# Keywords protegidas (nunca negativar via "Aprovar")
+# Termos que contem estas palavras vao para DUVIDA automaticamente.
+# -------------------------------------------
+protected_keywords_global:
+  - "particular"
+  - "agendar"
+  - "agendamento"
+  - "marcar consulta"
+
+# -------------------------------------------
+# Google Drive - pastas de contexto (opcional, mas recomendado)
+# A IA le resumos de Zoom + conversas WhatsApp pra entender o cliente.
+# Se nao quiser usar contexto, deixe drive_folder vazio nos clientes.
+# -------------------------------------------
+drive:
+  minhaagencia:
+    clientes_root: "Clientes (MinhaAgencia)"
+    credentials_file: "credentials.json"
+
+# -------------------------------------------
+# Clientes - um por conta Google Ads
+# dia_semana: 0=seg, 1=ter, 2=qua, 3=qui, 4=sex
+# drive_folder: nome da pasta do cliente no Drive (opcional)
+# -------------------------------------------
+clientes:
+  # ========== SEGUNDA (dia 0) ==========
+  - nome: "Cliente Exemplo 1"
+    agencia: "minhaagencia"
+    google_customer_id: "000-000-0000"
+    drive_folder: "Cliente Exemplo 1"
+    dia_semana: 0
+
+  - nome: "Cliente Exemplo 2"
+    agencia: "minhaagencia"
+    google_customer_id: "000-000-0000"
+    drive_folder: "Cliente Exemplo 2"
+    dia_semana: 0
+
+  # ========== TERCA (dia 1) ==========
+  - nome: "Cliente Exemplo 3"
+    agencia: "minhaagencia"
+    google_customer_id: "000-000-0000"
+    drive_folder: "Cliente Exemplo 3"
+    dia_semana: 1
+
+  # Continue distribuindo seus clientes nos dias da semana...
