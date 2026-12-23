@@ -85,7 +85,8 @@ def main():
             ai_analyzers[agencia] = AIAnalyzer(
                 api_key=api_key,
                 model=config['analise']['modelo_ia'],
-                max_tokens=config['analise'].get('max_tokens_resposta', 4000),
+                max_tokens=config['analise'].get('max_tokens_resposta', 16000),
+                effort=config['analise'].get('esforco_ia'),
             )
 
         ads_config = config['google_ads'][agencia]

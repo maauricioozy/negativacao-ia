@@ -183,7 +183,7 @@ cp google-ads.example.yaml google-ads-<apelido>.yaml
 ```
 
 Edite preenchendo os campos OAuth que o usuário forneceu na Etapa 1.
-`login_customer_id` vai **sem traços** (ex: `9422266045`).
+`login_customer_id` vai **sem traços** (ex: `0000000000`).
 
 ## Etapa 6: Gerar o config.yaml
 
@@ -197,7 +197,7 @@ Agora ajuste cada seção:
 
 ### 6.1 Seção `google_ads`
 Renomeie `minhaagencia` para o apelido real. Preencha `login_customer_id`
-com traços (ex: `"942-226-6045"`).
+com traços (ex: `"000-000-0000"`).
 
 ### 6.2 Seção `telegram`
 Mesma coisa. Preencha `chat_id` (com o sinal de menos).

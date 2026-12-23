@@ -6,7 +6,7 @@ google-api-python-client>=2.100.0
 google-auth>=2.27.0
 
 # AI Analysis
-anthropic>=0.39.0
+anthropic>=2.25.0,<3
 
 # Utilities
 python-dotenv>=1.0.0

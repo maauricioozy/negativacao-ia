@@ -27,8 +27,9 @@ telegram:
 # -------------------------------------------
 analise:
   dias_lookback: 7                           # Cada cliente roda 1x/semana, entao 7 dias
-  modelo_ia: "claude-sonnet-4-5-20250929"
-  max_tokens_resposta: 4000
+  modelo_ia: "claude-sonnet-5-6"
+  esforco_ia: "low"                          # low, medium ou high. Mais alto pensa mais e custa mais
+  max_tokens_resposta: 16000                 # Teto por resposta (até 20000). O raciocínio também conta
   match_type_padrao: "PHRASE"                # PHRASE ou EXACT
   delay_entre_clientes_min: 0                # Minutos entre clientes (0 = rajada)
 

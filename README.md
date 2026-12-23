@@ -29,7 +29,7 @@ Ele te guia passo a passo.
 
 - Python 3.13
 - Google Ads API (google-ads>=29.0.0)
-- Anthropic SDK (claude-sonnet-4-5-20250929)
+- Anthropic SDK (claude-sonnet-5-6)
 - Telegram Bot API (requests puro, sem dependência extra)
 - Docker + docker-compose
 - Google Drive API (opcional, pra contexto)
@@ -92,8 +92,24 @@ code/
 └── requirements.txt
 ```
 
+## Atualizar uma instalação antiga
+
+O modelo da versão anterior (`claude-sonnet-4-5-20250929`) foi desligado pela
+Anthropic. Para voltar a rodar:
+
+1. Baixe a versão nova com `git pull`.
+2. Rode `pip install -r requirements.txt` ou, no Docker,
+   `docker compose --profile cron build` e `docker compose up -d listener`.
+3. No seu `config.yaml`, deixe estas três linhas na seção `analise`:
+
+```yaml
+  modelo_ia: "claude-sonnet-5-6"
+  esforco_ia: "low"
+  max_tokens_resposta: 16000
+```
+
 ## Licença
 
-Uso livre para a comunidade Invictus. Compartilhe, adapte, melhore.
+[MIT](LICENSE). Compartilhe, adapte, melhore.
 
-Feito por Mauricio Ribeiro — presente para a comunidade.
+Feito por Mauricio Ribeiro, presente para a comunidade Invictus.

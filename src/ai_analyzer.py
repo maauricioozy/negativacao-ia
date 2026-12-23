@@ -107,11 +107,12 @@ Retorne APENAS um JSON valido (sem markdown, sem ```):
 class AIAnalyzer:
     """Analisa termos de pesquisa com Claude Sonnet"""
 
-    def __init__(self, api_key: str, model: str = "claude-sonnet-4-5-20250929",
-                 max_tokens: int = 4000):
+    def __init__(self, api_key: str, model: str = "claude-sonnet-5-6",
+                 max_tokens: int = 16000, effort: Optional[str] = None):
         self.client = anthropic.Anthropic(api_key=api_key)
         self.model = model
         self.max_tokens = max_tokens
+        self.effort = effort
         self.total_input_tokens = 0
         self.total_output_tokens = 0
 
@@ -197,16 +198,29 @@ class AIAnalyzer:
         )
 
         try:
-            response = self.client.messages.create(
-                model=self.model,
-                max_tokens=self.max_tokens,
-                messages=[{"role": "user", "content": prompt}]
-            )
+            params = {
+                "model": self.model,
+                "max_tokens": self.max_tokens,
+                "messages": [{"role": "user", "content": prompt}],
+            }
+            if self.effort:
+                params["output_config"] = {"effort": self.effort}
+            response = self.client.messages.create(**params)
 
             self.total_input_tokens += response.usage.input_tokens
             self.total_output_tokens += response.usage.output_tokens
 
-            result = self._parse_response(response.content[0].text)
+            if response.stop_reason == "max_tokens":
+                print(f"[ERRO] Resposta cortada para {client_name}: "
+                      f"aumente max_tokens_resposta no config.yaml")
+                return None
+            if response.stop_reason == "refusal":
+                print(f"[ERRO] A IA recusou a análise de {client_name}")
+                return None
+
+            # A resposta pode começar com um bloco de raciocínio: usar só os de texto
+            texto = "".join(b.text for b in response.content if b.type == "text")
+            result = self._parse_response(texto)
 
             if result:
                 # Enriquecer com métricas dos termos originais
@@ -224,6 +238,10 @@ class AIAnalyzer:
 
             return result
 
+        except anthropic.NotFoundError as e:
+            print(f"[ERRO] O modelo {self.model} não está disponível. "
+                  f"Troque modelo_ia no config.yaml. Detalhe: {e}")
+            return None
         except Exception as e:
             print(f"[ERRO] Claude API para {client_name}: {e}")
             return None
