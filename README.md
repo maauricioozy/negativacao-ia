@@ -1,8 +1,13 @@
-# Negativação IA de Termos de Pesquisa
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/capa-escuro.png">
+    <img src="docs/capa-claro.png" alt="Negativação IA de termos de pesquisa do Google Ads. O termo que só gasta sai da campanha com o seu ok.">
+  </picture>
+</p>
 
 Sistema automatizado que analisa termos de pesquisa do Google Ads com IA
 (Claude Sonnet), detecta gasto desperdiçado e te envia uma mensagem no
-Telegram com sugestões de negativação — com botões pra aprovar, selecionar
+Telegram com sugestões de negativação e botões pra aprovar, selecionar
 parcialmente ou ignorar.
 
 **Sem precisar abrir o Google Ads.** Revisa e aprova em 30 segundos por conta,
@@ -61,7 +66,7 @@ Ele te guia passo a passo.
 │  Telegram getUpdates (long polling)     │
 │         │                               │
 │         ├──► callback_query             │
-│         │    (Aprovar/Selecionar/      │
+│         │    (Aprovar/Selecionar/       │
 │         │     Ignorar)                  │
 │         │                               │
 │         └──► Google Ads API             │
@@ -118,3 +123,5 @@ O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 [MIT](LICENSE). Compartilhe, adapte, melhore.
 
 Feito por Mauricio Ribeiro, presente para a comunidade Invictus.
+
+<!-- outros-projetos -->
