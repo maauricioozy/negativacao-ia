@@ -129,7 +129,7 @@ Confirme item por item. **Pare aqui** se faltar algo obrigatório.
 
 Pergunte: qual o apelido da agência do usuário? Regras:
 - Minúsculas, sem espaço, sem acento
-- Exemplos: `minhaagencia`, `contentdoc`, `ethos`, `joaosilva`
+- Exemplos: `minhaagencia`, `joaosilva`
 
 Se o usuário gerencia várias agências, faça uma por vez. Comece pela primeira.
 
@@ -267,6 +267,11 @@ Isso força rodar os clientes de segunda, independente do dia de hoje.
 Pergunte ao usuário se vai usar Docker (opção A) ou rodar direto (opção B):
 
 ### Opção A: Docker + cron na VPS
+
+Antes de subir, ajuste os dois blocos `volumes` do `docker-compose.yml`:
+
+- Troque `minhaagencia` pelo apelido real, com uma linha por agência.
+- Se o usuário não usa Drive, apague as linhas do `credentials.json`.
 
 ```bash
 docker compose up -d listener                        # 24/7

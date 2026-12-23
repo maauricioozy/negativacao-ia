@@ -1,6 +1,6 @@
 """
 Long Polling Listener para callbacks do Telegram.
-Roda 24/7 no servidor Contabo (212.56.34.107).
+Roda 24/7 no seu servidor.
 
 Escuta cliques nos botões:
 - Aprovar Todos → aplica negativos via Google Ads API
@@ -467,7 +467,7 @@ def main():
 
     # Inicializar Google Ads clients
     ads_clients = {}
-    for agencia in ['contentdoc', 'ethos']:
+    for agencia in config['google_ads']:
         ads_config = config['google_ads'][agencia]
         config_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), ads_config['config_file'])
         try:
@@ -477,7 +477,7 @@ def main():
 
     # Inicializar e startar threads por bot
     threads = []
-    for agencia in ['contentdoc', 'ethos']:
+    for agencia in config['telegram']:
         tg_config = config['telegram'][agencia]
         bot_token = os.getenv(tg_config['bot_token_env'])
         if not bot_token:

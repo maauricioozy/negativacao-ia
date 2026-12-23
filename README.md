@@ -22,7 +22,7 @@ direto do celular.
 
 ## Setup
 
-Cole o arquivo `SETUP.md` (na raiz do projeto, um nível acima) no Claude Code.
+Cole o arquivo `SETUP.md` (na raiz do projeto) no Claude Code.
 Ele te guia passo a passo.
 
 ## Stack
@@ -72,7 +72,7 @@ Ele te guia passo a passo.
 ## Estrutura
 
 ```
-code/
+negativacao-ia/
 ├── main.py                    # Entry do analyzer (cron diario)
 ├── polling/
 │   └── listener.py            # Long polling 24/7 do Telegram
@@ -98,8 +98,8 @@ O modelo da versão anterior (`claude-sonnet-4-5-20250929`) foi desligado pela
 Anthropic. Para voltar a rodar:
 
 1. Baixe a versão nova com `git pull`.
-2. Rode `pip install -r requirements.txt` ou, no Docker,
-   `docker compose --profile cron build` e `docker compose up -d listener`.
+2. Usa Docker? No `docker-compose.yml`, troque `minhaagencia` pelo apelido que
+   está no seu `config.yaml`, com uma linha por agência.
 3. No seu `config.yaml`, deixe estas três linhas na seção `analise`:
 
 ```yaml
@@ -107,6 +107,11 @@ Anthropic. Para voltar a rodar:
   esforco_ia: "low"
   max_tokens_resposta: 16000
 ```
+
+4. Rode `pip install -r requirements.txt` ou, no Docker,
+   `docker compose --profile cron build` e `docker compose up -d listener`.
+
+O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 
 ## Licença
 

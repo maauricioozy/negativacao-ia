@@ -78,7 +78,7 @@ def main():
     telegram_bots = {}
     ai_analyzers = {}
 
-    for agencia in ['contentdoc', 'ethos']:
+    for agencia in config['google_ads']:
         # AI Analyzer (key separada por agência)
         api_key = os.getenv(f'ANTHROPIC_API_KEY_{agencia.upper()}')
         if api_key:
@@ -93,9 +93,11 @@ def main():
         config_file = os.path.join(os.path.dirname(__file__), ads_config['config_file'])
         ads_clients[agencia] = GoogleAdsNegation(config_file)
 
-        drive_config = config['drive'][agencia]
-        creds_file = os.path.join(os.path.dirname(__file__), drive_config['credentials_file'])
-        context_builders[agencia] = ContextBuilder(creds_file)
+        # Drive é opcional: sem a seção, a análise roda sem reuniões e conversas
+        drive_config = (config.get('drive') or {}).get(agencia)
+        if drive_config:
+            creds_file = os.path.join(os.path.dirname(__file__), drive_config['credentials_file'])
+            context_builders[agencia] = ContextBuilder(creds_file)
 
         tg_config = config['telegram'][agencia]
         bot_token = os.getenv(tg_config['bot_token_env'])
@@ -206,10 +208,9 @@ def main():
         # 5. Buscar contexto do Drive
         print(f"  Buscando contexto do Drive...")
         cb = context_builders.get(agencia)
-        drive_root = config['drive'][agencia]['clientes_root']
 
         if cb and drive_folder:
-            context = cb.build_context(drive_folder, drive_root)
+            context = cb.build_context(drive_folder, config['drive'][agencia]['clientes_root'])
         else:
             context = {
                 'zoom': 'Nenhuma reunião encontrada.',

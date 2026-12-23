@@ -9,8 +9,9 @@ services:
     volumes:
       - ./termos_processados:/app/termos_processados
       - ./config.yaml:/app/config.yaml:ro
-      - ./google-ads-contentdoc.yaml:/app/google-ads-contentdoc.yaml:ro
-      - ./google-ads-ethos.yaml:/app/google-ads-ethos.yaml:ro
+      # Uma linha por agência, com o apelido real no lugar de minhaagencia
+      - ./google-ads-minhaagencia.yaml:/app/google-ads-minhaagencia.yaml:ro
+      # Só para quem usa contexto do Drive; sem ele, apague a linha abaixo
       - ./credentials.json:/app/credentials.json:ro
 
   analyzer:
@@ -24,6 +25,7 @@ services:
     volumes:
       - ./termos_processados:/app/termos_processados
       - ./config.yaml:/app/config.yaml:ro
-      - ./google-ads-contentdoc.yaml:/app/google-ads-contentdoc.yaml:ro
-      - ./google-ads-ethos.yaml:/app/google-ads-ethos.yaml:ro
+      # Uma linha por agência, com o apelido real no lugar de minhaagencia
+      - ./google-ads-minhaagencia.yaml:/app/google-ads-minhaagencia.yaml:ro
+      # Só para quem usa contexto do Drive; sem ele, apague a linha abaixo
       - ./credentials.json:/app/credentials.json:ro
