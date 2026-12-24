@@ -48,7 +48,7 @@ class Exemplos(unittest.TestCase):
         self.assertIn(f'minhaagencia: "{GRUPO}"  Aprovações\n', self.rodar("--grupos"))
         self.assertNotIn("Ana", self.rodar("--grupos"))
         self.e.telegram.novidades = []
-        self.assertIn("nenhum grupo encontrado", self.rodar("--grupos"))
+        self.assertIn("nenhum grupo encontrado. Mande /start@negativacao_kiwi_bot", self.rodar("--grupos"))
 
     def rodar(self, *argumentos):
         with contextlib.redirect_stdout(io.StringIO()) as tela:

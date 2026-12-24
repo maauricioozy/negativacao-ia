@@ -53,7 +53,7 @@ def show_groups(config):
         for chat_id, nome in grupos.items():
             print(f'{agencia}: "{chat_id}"  {nome}')
         if not grupos:
-            print(f"{agencia}: nenhum grupo encontrado. Mande /start no grupo do robô e rode de novo.")
+            print(f"{agencia}: nenhum grupo encontrado. Mande /start@{bot.get_username()} no grupo e rode de novo.")
 
 
 def connect(config, agencia):

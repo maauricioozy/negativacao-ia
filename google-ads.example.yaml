@@ -8,7 +8,7 @@
 # Chave da conta de serviço do Google Cloud. A mesma serve para o Google Ads e para o Drive
 json_key_file_path: credentials.json
 
-# Sua conta de administrador (MCC), só números. Sem MCC, use o número da própria conta de anúncios
+# Sua conta de administrador (MCC), só números. Não usa MCC? Apague esta linha
 login_customer_id: "0000000000"
 
 use_proto_plus: True

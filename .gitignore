@@ -6,6 +6,9 @@ google-ads-*.yaml
 config.yaml
 !config.example.yaml
 
+# O registro da análise traz nomes de clientes
+*.log
+
 # Dados processados
 termos_processados/*.json
 !termos_processados/.gitkeep

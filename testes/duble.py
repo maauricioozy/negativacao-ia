@@ -117,8 +117,9 @@ class Telegram:
         if self.sem_internet:
             raise requests.ConnectionError(f"Max retries exceeded with url: {url}")
         metodo, erro = url.rsplit("/", 1)[1], ""
-        if metodo == "getUpdates":
-            return SimpleNamespace(json=lambda: {"ok": True, "result": self.novidades})
+        if metodo in ("getUpdates", "getMe"):
+            resultado = {"getUpdates": self.novidades, "getMe": {"username": "negativacao_kiwi_bot"}}[metodo]
+            return SimpleNamespace(json=lambda: {"ok": True, "result": resultado})
         teclado = json_de(json.get("reply_markup"))
         if len(html.unescape(re.sub(r"<[^>]+>", "", json.get("text", "")))) > 4096:
             erro = "Bad Request: message is too long"

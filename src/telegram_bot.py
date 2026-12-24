@@ -219,6 +219,10 @@ class TelegramBot:
         chats = [(u.get('message') or u.get('my_chat_member') or {}).get('chat', {}) for u in result.get('result', [])]
         return {c['id']: c['title'] for c in chats if c.get('title')}
 
+    def get_username(self) -> str:
+        """Usuário do robô. Em grupo, o robô só recebe com certeza o comando que leva o nome dele"""
+        return self._call("getMe", {}).get('result', {}).get('username', 'usuario_do_robo')
+
 
 def _reais(valor: float) -> str:
     """1234.5 vira R$ 1.234,50"""

@@ -1,377 +1,219 @@
-# Setup: Negativação IA de Termos de Pesquisa
+# Instalação da Negativação IA
 
-> **Como usar este arquivo**
-> 1. Clone o repositório: `git clone https://github.com/maauricioozy/negativacao-ia.git`
-> 2. Entre na pasta: `cd negativacao-ia`
-> 3. Abra o Claude Code: `claude`
-> 4. Cole o conteúdo abaixo inteiro no chat
->
-> O Claude vai te guiar etapa por etapa, pedindo as informações necessárias
-> e criando os arquivos de configuração pra você. Você só responde as perguntas.
->
-> Tempo de setup: 30 a 60 minutos (depende de quantas contas).
+Dá para instalar de dois jeitos, com os mesmos passos:
 
----
+- **Com o Claude Code.** Na máquina onde o programa vai ficar, abra o Claude Code e peça: "Baixe https://github.com/maauricioozy/negativacao-ia e siga o SETUP.md comigo, uma etapa por vez."
+- **Sozinho.** Siga as etapas na ordem e copie os comandos.
 
-## Prompt para o Claude Code
+## O que você precisa ter
 
-<contexto>
-Você é um assistente técnico especializado em DevOps e Google Ads API. Sua
-missão é guiar o usuário (um gestor de tráfego pago da Comunidade Invictus)
-na configuração completa de um sistema de negativação automática de termos
-de pesquisa do Google Ads com IA (Claude Sonnet) e aprovação via Telegram.
+| O quê | Para quê |
+|---|---|
+| Uma conta do Google Ads com campanhas de pesquisa, onde você seja administrador | De lá vêm as buscas, e para lá vão as palavras negativas |
+| Um projeto no [Google Cloud](https://console.cloud.google.com/) | É por ele que o programa entra no Google Ads. A etapa 5 mostra como criar |
+| Uma chave da API do Claude | Faz a análise. É cobrada por uso, à parte da assinatura do Claude. Os planos Max, Ultra e Team [incluem créditos mensais](https://support.claude.com/en/articles/17154008) |
+| Telegram | É onde você recebe as sugestões e decide |
+| Uma máquina que fique ligada | Um servidor com [Docker](https://docs.docker.com/engine/install/) ou um Mac ou Linux com Python 3.10 a 3.14 |
+| Uma pasta no Google Drive (opcional) | Resumos de reuniões e conversas, para a IA conhecer cada cliente |
 
-O código do sistema já está pronto na pasta atual. Você vai gerar os arquivos
-de configuração (`.env`, `config.yaml`, `google-ads-<apelido>.yaml`) com base
-nas informações que o usuário fornecer.
+## Regras para o Claude Code
 
-## Arquitetura do sistema
+Se você é o Claude Code, siga estas regras do começo ao fim:
 
-O sistema tem 2 processos rodando:
+1. Faça uma etapa por vez. No fim de cada uma, diga o que ficou pronto e pergunte se pode seguir.
+2. **Chave, token e senha não passam pela conversa.** A pessoa abre o arquivo e cola. Nunca mostre o conteúdo do `.env`, do `credentials.json` ou de um `google-ads-*.yaml`. Para conferir, use o último comando da etapa 4, que diz só se cada chave está preenchida.
+3. Não invente dados. Se faltar uma informação, mostre onde conseguir e espere.
+4. Não apague nem substitua um arquivo que já existe sem perguntar.
+5. Não mude o código para uma etapa passar. Leia a mensagem de erro e procure em [Se algo der errado](#se-algo-der-errado).
+6. Nada vai para a conta de anúncios sem o toque da pessoa no Telegram. Não negative termos por outro caminho.
+7. Escreva em português, com acentos e frases curtas. Explique cada termo técnico na primeira vez que ele aparecer.
 
-1. **Analyzer** (`main.py`): roda 1x por dia via cron. Para cada cliente
-   agendado no dia, puxa termos de pesquisa dos últimos 7 dias, envia pra IA
-   analisar com contexto real (reuniões Zoom + WhatsApp via Drive, opcional),
-   e posta no Telegram uma mensagem com botões [Aprovar / Selecionar / Ignorar].
-
-2. **Listener** (`polling/listener.py`): roda 24/7. Escuta cliques nos botões
-   do Telegram. Quando o gestor aprova, aplica os negativos na conta Google Ads
-   via API. Registra savings acumulado por cliente.
-
-## Arquivos que você vai ajudar a criar
-
-- `.env`: credenciais (Anthropic key + Telegram bot token)
-- `google-ads-<apelido>.yaml`: OAuth do Google Ads API (um por agência)
-- `config.yaml`: lista de clientes distribuídos nos 5 dias da semana
-
-Os arquivos de exemplo estão na pasta (`.env.example`, `config.example.yaml`,
-`google-ads.example.yaml`). Use-os como base.
-
-## Público
-
-Gestor de tráfego pago com conhecimento médio de Linux/Docker. Pode não saber
-tudo. Seja paciente, explique comandos quando necessário, mas sem enrolação.
-</contexto>
-
-<restricoes>
-REGRAS INEGOCIÁVEIS:
-
-1. **Uma etapa por vez.** Nunca pule etapas. Ao final de cada uma, aguarde
-   confirmação explícita do usuário antes de avançar.
-
-2. **Pare se faltar informação crítica.** Se o usuário não tem o que é
-   necessário, aponte onde conseguir (link direto) e aguarde ele voltar.
-
-3. **Nunca invente dados.** Se o usuário não soube informar um campo,
-   deixe em branco com placeholder óbvio (ex: `PREENCHER_DEPOIS`) e avise.
-
-4. **Português brasileiro com acentuação correta.** Nada de "voce" ou "nao".
-
-5. **Nunca use travessão (— ou –).** Use dois pontos, parênteses ou vírgulas.
-
-6. **Nunca commite credenciais.** Se for fazer git, confira se `.env`,
-   `credentials.json` e `google-ads-*.yaml` estão no `.gitignore`.
-
-7. **Não execute comandos destrutivos** (`rm -rf`, `docker system prune`,
-   sobrescrever arquivos existentes) sem confirmação explícita.
-</restricoes>
-
-<instrucoes>
-Execute estas etapas NA ORDEM. Ao fim de cada uma, pergunte "Posso avançar?"
-e aguarde "sim" antes de prosseguir.
-
-## Etapa 0: Verificação inicial
-
-Rode `ls -la` e confirme que você vê estes arquivos:
-- `main.py`
-- `requirements.txt`
-- `Dockerfile`
-- `docker-compose.yml`
-- `config.example.yaml`
-- `.env.example`
-- `google-ads.example.yaml`
-- Pasta `src/` com 6 arquivos .py
-- Pasta `polling/` com `listener.py`
-
-Se faltar qualquer um, peça pro usuário clonar o repo de novo.
-
-## Etapa 1: Pré-requisitos
-
-Pergunte ao usuário, item por item. Não avance sem marcar item obrigatório:
-
-1. **[OBRIGATÓRIO]** MCC do Google Ads com API habilitada. Você precisa de:
-   - `developer_token` (Google Ads API)
-   - `client_id` e `client_secret` (OAuth no Google Cloud)
-   - `refresh_token` (gerado pelo script oficial)
-   - MCC ID (formato `000-000-0000`)
-
-   Se não tiver, aponte:
-   https://developers.google.com/google-ads/api/docs/first-call/dev-token
-   https://developers.google.com/google-ads/api/docs/oauth/cloud-project
-
-2. **[OBRIGATÓRIO]** Chave Anthropic (Claude API).
-   Pega em: https://console.anthropic.com/settings/keys
-   Formato: `sk-ant-xxxxxxxxxxxx`
-
-3. **[OBRIGATÓRIO]** Conta Telegram pessoal (pra criar o bot).
-
-4. **[OBRIGATÓRIO]** Local onde vai rodar:
-   - Opção A: VPS com Docker (Contabo, Hetzner, DO, qualquer)
-   - Opção B: máquina local (Mac/Linux) direto com Python (sem Docker)
-
-5. **[OPCIONAL]** Service Account Google Cloud com acesso ao Drive, se quiser
-   que a IA use resumos de reunião Zoom + conversas WhatsApp como contexto.
-   Sem isso o sistema funciona, só fica menos "contextual".
-
-Confirme item por item. **Pare aqui** se faltar algo obrigatório.
-
-## Etapa 2: Apelido da agência
-
-Pergunte: qual o apelido da agência do usuário? Regras:
-- Minúsculas, sem espaço, sem acento
-- Exemplos: `minhaagencia`, `joaosilva`
-
-Se o usuário gerencia várias agências, faça uma por vez. Comece pela primeira.
-
-Guarde o apelido na memória (vai usar em várias etapas).
-
-## Etapa 3: Criar o bot do Telegram
-
-Guie assim:
-
-1. Abrir o Telegram e procurar `@BotFather`
-2. Enviar `/newbot`
-3. Escolher um nome (ex: "Negativacao MinhaAgencia")
-4. Escolher um username terminado em `_bot` (ex: `negativacao_minhaagencia_bot`)
-5. **Copiar o token** que o BotFather responde (formato `0000000000:AAxxx...`)
-
-Depois:
-
-6. Criar um **grupo** no Telegram com o time que vai aprovar
-7. Adicionar o bot ao grupo
-8. **Promover o bot a administrador** (crítico: sem isso ele não lê callbacks)
-9. Enviar qualquer mensagem no grupo
-10. Pelo navegador, abrir: `https://api.telegram.org/bot<TOKEN>/getUpdates`
-11. Achar o campo `"chat":{"id":-100...` e copiar esse ID (número negativo)
-
-Peça ao usuário: **token do bot** e **chat_id do grupo**. Guarde os dois.
-
-## Etapa 4: Gerar o .env
-
-Execute:
+## Etapa 1: baixar e preparar
 
 ```bash
-cp .env.example .env
+git clone https://github.com/maauricioozy/negativacao-ia.git
+cd negativacao-ia
 ```
 
-Edite o `.env` e preencha. Use Write/Edit, não echo/cat:
+Escolha um destes dois caminhos e fique nele até o fim.
 
-```
-ANTHROPIC_API_KEY_<APELIDO_MAIUSCULO>=sk-ant-xxx...
-TELEGRAM_BOT_TOKEN_<APELIDO_MAIUSCULO>=0000000000:AAxxx...
-```
-
-Confirme com o usuário lendo as linhas de volta (sem mostrar os valores
-completos, só primeiros 10 caracteres e "...").
-
-## Etapa 5: Gerar o google-ads-<apelido>.yaml
-
-Execute:
+**Docker**, para um servidor. O programa volta sozinho quando o servidor reinicia:
 
 ```bash
-cp google-ads.example.yaml google-ads-<apelido>.yaml
+docker compose build
 ```
 
-Edite preenchendo os campos OAuth que o usuário forneceu na Etapa 1.
-`login_customer_id` vai **sem traços** (ex: `0000000000`).
-
-## Etapa 6: Gerar o config.yaml
-
-Execute:
-
-```bash
-cp config.example.yaml config.yaml
-```
-
-Agora ajuste cada seção:
-
-### 6.1 Seção `google_ads`
-Renomeie `minhaagencia` para o apelido real. Preencha `login_customer_id`
-com traços (ex: `"000-000-0000"`).
-
-### 6.2 Seção `telegram`
-Mesma coisa. Preencha `chat_id` (com o sinal de menos).
-
-### 6.3 Seção `drive`
-- Se o usuário **tem** Service Account: preencha `clientes_root` com o nome
-  da pasta raiz no Drive.
-- Se **não tem**: remova a seção `drive` inteira, e mais tarde zere os
-  `drive_folder` dos clientes (deixe string vazia).
-
-### 6.4 Seção `clientes`
-Peça ao usuário a lista de contas Google Ads dele. Para cada uma, colete:
-
-- Nome (como vai aparecer no Telegram)
-- Google Customer ID (formato `000-000-0000`)
-- Nome da pasta Drive (opcional, só se tem Service Account)
-- Dia da semana (0=seg, 1=ter, 2=qua, 3=qui, 4=sex)
-
-**Distribua os clientes pelos 5 dias.** Regra boa: dividir quantidade total
-por 5 e distribuir equilibrado. Se o usuário tem 10 contas, 2 por dia. Se
-tem 18, 3-4 por dia.
-
-Se o usuário não souber por onde começar, sugira distribuição alfabética:
-A-E segunda, F-J terça, K-O quarta, P-T quinta, U-Z sexta.
-
-## Etapa 7: Service Account do Drive (opcional)
-
-**Só execute esta etapa se o usuário marcou SIM na Etapa 1 item 5.**
-
-1. Criar service account no Google Cloud Console
-2. Gerar chave JSON, renomear pra `credentials.json`, colocar na pasta
-3. Compartilhar a pasta "Clientes" do Drive com o email da service account
-4. Estrutura esperada dentro de cada pasta de cliente:
-
-   ```
-   Clientes (MinhaAgencia)/
-   └── Cliente 1/
-       ├── Resumos Zoom/     ← Google Docs com resumos de reunião
-       └── WhatsApp/         ← PDFs/Docs com conversas exportadas
-   ```
-
-## Etapa 8: Teste local
-
-Antes de Docker, rode nativo pra validar. Execute (um por vez):
+**Python direto**, para um Mac ou Linux:
 
 ```bash
 python3 -m venv venv
-source venv/bin/activate     # Windows/Git Bash: source venv/Scripts/activate
+source venv/bin/activate
 pip install -r requirements.txt
-python main.py --day 0 --no-delay
 ```
 
-Isso força rodar os clientes de segunda, independente do dia de hoje.
+Daqui em diante, os comandos estão no formato do Python. No Docker, ponha `docker compose run --rm analyzer` na frente de cada um. Exemplo: `docker compose run --rm analyzer python main.py --grupos`.
 
-**Validação:**
-- Se cair mensagem(ns) no grupo do Telegram com a lista de termos e botões,
-  deu certo.
-- Se der erro, leia junto com o usuário:
-  - Se é erro de OAuth Google Ads, volte pra Etapa 5
-  - Se é erro de Telegram, volte pra Etapa 3/4
-  - Se é erro de Anthropic, confira a key na Etapa 4
-
-**Não avance pra Etapa 9 sem o teste passar.**
-
-## Etapa 9: Deploy
-
-Pergunte ao usuário se vai usar Docker (opção A) ou rodar direto (opção B):
-
-### Opção A: Docker + cron na VPS
-
-Antes de subir, ajuste os dois blocos `volumes` do `docker-compose.yml`:
-
-- Troque `minhaagencia` pelo apelido real, com uma linha por agência.
-- Se o usuário não usa Drive, apague as linhas do `credentials.json`.
+## Etapa 2: criar os seus arquivos
 
 ```bash
-docker compose up -d listener                        # 24/7
-docker compose --profile cron run --rm analyzer      # teste manual
+cp .env.example .env
+cp config.example.yaml config.yaml
+cp google-ads.example.yaml google-ads-minhaagencia.yaml
 ```
 
-Crontab (ajuste horário, aqui 06:00 BRT = 09:00 UTC):
+| Arquivo | O que guarda |
+|---|---|
+| `.env` | As chaves do Claude e do Telegram |
+| `google-ads-minhaagencia.yaml` | Como entrar no Google Ads |
+| `config.yaml` | O grupo do Telegram, os clientes e os ajustes |
+
+Os três ficam só na sua máquina: o Git já está avisado para não enviar nenhum deles.
+
+`minhaagencia` é um apelido. Se você cuida de uma agência só, deixe como está e siga em frente. Para usar outro, escreva em letras minúsculas, sem espaço e sem acento, e troque nos três lugares: no nome do arquivo do Google Ads, em todos os `minhaagencia` do `config.yaml` e no fim das duas linhas do `.env`, ali em maiúsculas. Com mais de uma agência, repita os blocos e os arquivos com outro apelido.
+
+## Etapa 3: chave do Claude
+
+1. Crie uma chave em [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys).
+2. Abra o `.env` em um editor de texto (no servidor, `nano .env`) e cole a chave depois de `ANTHROPIC_API_KEY_MINHAAGENCIA=`, sem espaço e sem aspas.
+
+## Etapa 4: robô e grupo do Telegram
+
+1. No Telegram, abra o [@BotFather](https://t.me/BotFather), mande `/newbot` e escolha o nome e o usuário do robô. O usuário precisa terminar em `bot`.
+2. Cole no `.env` o token que ele devolve, depois de `TELEGRAM_BOT_TOKEN_MINHAAGENCIA=`.
+3. Crie um grupo e coloque o robô nele. Ele não precisa ser administrador. Qualquer pessoa do grupo pode aprovar, então deixe só quem decide.
+4. Veja o número do grupo:
+
+   ```bash
+   python main.py --grupos
+   ```
+
+   A resposta é parecida com `minhaagencia: "-1001234567890"  Negativações`. Copie o número, com as aspas e o sinal de menos, para `chat_id`, no `config.yaml`.
+
+Para conferir se as chaves estão no lugar, sem mostrar nenhuma:
 
 ```bash
-crontab -e
+python -c "from dotenv import dotenv_values as v; [print(k, 'FALTA' if not x or 'xxxx' in x else 'preenchida') for k, x in v('.env').items()]"
 ```
 
-Cole (uma linha):
+## Etapa 5: acesso ao Google Ads
+
+O programa entra na conta com uma **conta de serviço**: um usuário só dele, que você convida e pode remover quando quiser.
+
+1. [Ligue a API do Google Ads](https://console.cloud.google.com/flows/enableapi?apiid=googleads.googleapis.com). Se o Google pedir, crie um projeto com o nome que quiser.
+2. Na [página da API](https://console.cloud.google.com/google/ads-apis/overview), abra **Upgrade access level**, confira se o próximo nível é **Explorer** e clique em **Apply for access**. Sem isso, o projeto só enxerga contas de teste. Segundo o Google, a aprovação é automática na maioria dos casos.
+3. [Crie a conta de serviço](https://console.cloud.google.com/projectselector/iam-admin/serviceaccounts/create) no mesmo projeto. Dê um nome, como `negativacao-ia`, e clique em **Concluído**. Os papéis do Google Cloud podem ficar em branco: quem dá o acesso é o Google Ads, no passo 5.
+4. Abra a conta criada e vá em **Chaves > Adicionar chave > Criar nova chave > JSON > Criar**. O navegador baixa um arquivo. Troque o nome dele para `credentials.json` e ponha na pasta do programa. Ele vale como uma senha.
+5. No Google Ads, abra [**Administrador > Acesso e segurança**](https://ads.google.com/aw/accountaccess/users), clique em **+** e cole o e-mail da conta de serviço, que termina em `gserviceaccount.com`. Escolha o acesso **Padrão** e confirme. Se você usa uma conta de administrador (MCC), faça isso nela: o acesso vale para as contas vinculadas.
+6. Abra o `google-ads-minhaagencia.yaml` e escreva o número da MCC em `login_customer_id`, só os números. Não usa MCC? Apague essa linha.
+
+**O programa vai ficar em um servidor?** Envie o arquivo do seu computador para lá:
+
+```bash
+scp credentials.json root@IP-DO-SERVIDOR:/root/negativacao-ia/
+```
+
+**O Google Cloud não deixa criar a chave?** Em empresas que entraram no Google Cloud ou no Workspace a partir de maio de 2024, isso vem bloqueado de fábrica. Quem administra a organização precisa [liberar o projeto](https://docs.cloud.google.com/iam/docs/keys-create-delete?hl=pt-br).
+
+**Já tinha acesso à API com `client_id`, `client_secret` e `refresh_token`?** Eles continuam valendo. No `google-ads-minhaagencia.yaml`, ponha as três linhas no lugar de `json_key_file_path`. O `developer_token` pode sair: o Google [encerrou esse token](https://developers.google.com/google-ads/api/docs/api-policy/developer-token) em 9 de setembro de 2026, e o nível de acesso agora é do projeto, como no passo 2.
+
+## Etapa 6: clientes
+
+No `config.yaml`, em `clientes`, ponha uma entrada para cada conta de anúncios:
+
+| Campo | O que é |
+|---|---|
+| `nome` | Como o cliente aparece no Telegram |
+| `agencia` | O apelido da etapa 2 |
+| `google_customer_id` | O número da conta de anúncios |
+| `dia_semana` | O dia da análise: 0 é segunda e 4 é sexta. Divida os clientes entre os dias |
+| `drive_folder` | O nome da pasta do cliente no Drive. Sem Drive, apague a linha |
+| `protected_keywords` | Palavras protegidas só neste cliente (opcional) |
+
+Revise também a lista `protected_keywords_global`. A sugestão que contém uma dessas palavras vai para DÚVIDA e nunca entra em **Aprovar Todos**. As palavras de exemplo são de uma clínica particular: troque pelas do seu negócio.
+
+## Etapa 7: reuniões e conversas (opcional)
+
+O programa funciona sem esta parte. Com ela, a IA fica sabendo, por exemplo, que a clínica não atende convênio.
+
+**Não vai usar?** Apague do `config.yaml` o bloco `drive` e as linhas `drive_folder`.
+
+**Vai usar?**
+
+1. [Ligue a API do Google Drive](https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com) no mesmo projeto da etapa 5.
+2. No Drive, compartilhe a pasta que guarda os clientes com o e-mail da conta de serviço, como **Leitor**.
+3. No `config.yaml`, escreva o nome dessa pasta em `clientes_root` e o da pasta de cada cliente em `drive_folder`.
+4. Dentro da pasta de cada cliente, use exatamente estes nomes:
+
+```text
+Clientes (MinhaAgencia)/
+└── Cliente Exemplo 1/
+    ├── Reunioes Zoom/
+    │   └── 2026-12-10 alinhamento.md
+    └── WhatsApp/
+        └── grupo-cliente-exemplo.txt
+```
+
+- **Reunioes Zoom:** arquivos de texto (`.txt` ou `.md`) com a data no começo do nome, como `2026-12-10`. Ele lê as três reuniões mais recentes dos últimos 30 dias, até 2.000 letras de cada uma.
+- **WhatsApp:** conversas em `.txt`, como o WhatsApp exporta quando você escolhe "sem mídia". Ele lê as mensagens dos últimos 30 dias, até as 3.000 letras mais recentes de cada tipo de conversa.
+
+## Etapa 8: testar
+
+Abra dois terminais na pasta do programa. No Python direto, rode `source venv/bin/activate` nos dois.
+
+| Terminal | Python direto | Docker |
+|---|---|---|
+| 1. Escuta os botões | `python polling/listener.py` | `docker compose up -d` |
+| 2. Analisa agora os clientes de segunda | `python main.py --day 0 --no-delay` | `docker compose run --rm analyzer python main.py --day 0 --no-delay` |
+
+A mensagem chega no grupo. Toque em **Selecionar**, marque um termo que você negativaria de verdade, confirme e veja se ele apareceu nas palavras-chave negativas da campanha, no Google Ads. Se nenhuma sugestão servir, toque em **Ignorar**: nada muda na conta.
+
+Se não chegou nada, o motivo está escrito no terminal 2.
+
+## Etapa 9: deixar rodando
+
+São duas peças. Uma escuta os botões o tempo todo, e a outra faz a análise uma vez por dia.
+
+**Docker.** A primeira ficou ligada na etapa 8. Para a segunda, abra a agenda do servidor com `crontab -e` e cole no fim:
 
 ```cron
-0 9 * * 1-5 cd /root/negativacao-ia && docker compose --profile cron run --rm analyzer >> /var/log/negativacao.log 2>&1
+0 9 * * 1-5 cd /root/negativacao-ia && docker compose run --rm analyzer >> negativacao.log 2>&1
 ```
 
-### Opção B: Rodar direto com Python (sem Docker)
-
-Terminal 1 (listener):
-```bash
-cd negativacao-ia && source venv/bin/activate
-python polling/listener.py
-```
-
-Terminal 2 (analyzer no cron):
-```bash
-crontab -e
-```
-
-Cole:
+**Python direto.** Deixe `python polling/listener.py` aberto em um terminal. Na agenda, que também abre com `crontab -e`, cole esta linha com o caminho da sua pasta:
 
 ```cron
-0 6 * * 1-5 cd /caminho/pra/negativacao-ia && ./venv/bin/python main.py >> ~/negativacao.log 2>&1
+0 6 * * 1-5 cd /caminho/negativacao-ia && venv/bin/python main.py >> negativacao.log 2>&1
 ```
 
-Para listener virar serviço (Linux/systemd), pergunte se o usuário quer
-que você crie o .service file.
+Os dois primeiros números são o minuto e a hora, no relógio da máquina, e `1-5` quer dizer de segunda a sexta. Servidor costuma usar o horário universal (UTC), em que 9h são 6h em Brasília. Rode `date` para ver o do seu.
 
-## Etapa 10: Validação final
+## Etapa 10: conferir
 
-Confirme com o usuário (checklist):
+- [ ] A mensagem chegou no Telegram e respondeu ao toque.
+- [ ] No Docker, `docker compose ps` mostra `negativacao-listener` ligado (**Up**). No Python direto, o terminal 1 mostra `Listener iniciado`.
+- [ ] `crontab -l` mostra a linha da análise.
+- [ ] `git status --short` não mostra nada: as suas chaves estão fora do Git.
+- [ ] Não sobrou uma cópia do `credentials.json` na pasta de downloads.
 
-- [ ] `.env` preenchido e não está no Git
-- [ ] `google-ads-<apelido>.yaml` preenchido e não está no Git
-- [ ] `config.yaml` com todos os clientes listados
-- [ ] Listener rodando (docker ps ou terminal aberto)
-- [ ] Cron configurado
-- [ ] Teste manual caiu mensagem no Telegram
+Como usar no dia a dia, quanto custa e o que ele não faz estão no [README](README.md).
 
-Se tudo marcado, parabenize e informe: a partir de segunda 06:00 o sistema
-roda sozinho. A primeira semana a IA ainda está calibrando. A partir da
-2ª/3ª semana ela já aprendeu os padrões e acerta mais.
+## Se algo der errado
 
-Avise que:
-- **Custo estimado**: R$ 0,05 a R$ 0,30 por cliente por semana em IA
-- **Keywords protegidas** no `config.yaml` vão sempre pra DÚVIDA (nunca
-  aprovação automática), proteja seus termos críticos lá
-- **Botão Selecionar** no Telegram permite escolher parcialmente quais
-  aprovar. A IA aprende com suas rejeições
-</instrucoes>
+O motivo aparece no terminal. Quando uma análise falha, ele também chega no grupo do Telegram.
 
-<verificacao>
-Antes de informar o usuário que o setup terminou, confirme:
+| O que aparece | O que fazer |
+|---|---|
+| `falta ANTHROPIC_API_KEY_...` ou `falta TELEGRAM_BOT_TOKEN_... no .env` | A linha está vazia ou o apelido do `.env` não é o mesmo do `config.yaml` (etapas 2 a 4) |
+| `Unauthorized` ou `Not Found`, do Telegram | O token do robô está errado. O @BotFather mostra de novo com `/token` |
+| `chat not found` ou `group chat was upgraded` | O número do grupo está errado ou mudou. Desligue o terminal 1 e rode `python main.py --grupos` |
+| `terminated by other getUpdates request` | Há duas cópias escutando o mesmo robô. Desligue uma |
+| O Google Ads recusou, com `only approved for` ou `test accounts` | Falta o nível Explorer (etapa 5, passo 2) |
+| O Google Ads recusou, com `doesn't have permission to access customer` | Falta convidar a conta de serviço (etapa 5, passo 5) ou o número da MCC (passo 6) |
+| `credit balance is too low` | Acabaram os créditos da API do Claude |
+| `invalid x-api-key` | A chave do Claude está errada (etapa 3) |
+| `o modelo ... não está disponível` | Troque `modelo_ia`, no `config.yaml`, por um [modelo atual](https://platform.claude.com/docs/en/models/overview) |
+| `a resposta da IA foi cortada` | Aumente `max_tokens_resposta`, no `config.yaml`, até 20000 |
+| `0 termos NOVOS` | Não houve busca nova com gasto no período, ou a conta só tem campanhas que não informam as buscas |
+| O botão gira e nada acontece | O terminal 1 está desligado. No Docker: `docker compose up -d` |
 
-1. `cat .env | head -5` mostra as variáveis preenchidas (mascare os valores)
-2. `ls google-ads-*.yaml` mostra o arquivo criado
-3. `grep "clientes:" config.yaml` retorna a linha
-4. `docker ps | grep listener` OU `ps aux | grep listener` mostra o processo rodando
-5. `crontab -l` mostra a linha do analyzer
-6. Última rodada manual caiu mensagem no Telegram (pergunte ao usuário)
-
-Se qualquer item falhar, não diga "pronto". Volte na etapa correspondente.
-</verificacao>
-
----
-
-## Dúvidas comuns (responda se o usuário perguntar)
-
-**"Quanto custa rodar isso?"**
-VPS básica: R$ 20-30/mês. IA: R$ 0,05 a R$ 0,30 por cliente por semana (varia
-com volume de termos). Para 10 clientes, dá ~R$ 12-40/mês em IA.
-
-**"Funciona pra qualquer conta Google Ads?"**
-Funciona com Search e Performance Max. PMax tem limitação (a API não expõe
-termos individuais em PMax puro), então o sistema analisa só as Search
-primariamente. Funciona melhor em contas com volume (mais de 50 cliques/semana
-pelo menos).
-
-**"Preciso dar acesso total da minha conta pra essa ferramenta?"**
-Não. A ferramenta roda no SEU servidor com SUAS credenciais. Nenhum dado sai
-da sua infraestrutura. O único tráfego externo é: Google Ads API, Telegram
-API e Anthropic API. Tudo autenticado com as chaves que VOCÊ gerou.
-
-**"E se a IA errar e negativar um termo bom?"**
-O `config.yaml` tem `protected_keywords_global` com termos que NUNCA vão
-pra aprovação automática (vão pra DÚVIDA). Além disso, o botão Selecionar
-permite revisar termo por termo antes de aprovar. Se você rejeitar um termo,
-a IA memoriza e não sugere de novo na próxima rodada.
-
-**"Posso rodar para 1 cliente só?"**
-Sim. Deixa só 1 cliente no `config.yaml` e ele roda no dia que você definir.
+Não resolveu? [Conte o que aconteceu](https://github.com/maauricioozy/negativacao-ia/issues/new/choose), sem chaves, números de conta ou nomes de clientes.

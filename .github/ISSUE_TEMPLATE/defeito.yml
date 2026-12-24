@@ -1,0 +1,34 @@
+name: Algo não funcionou
+description: Conte o que aconteceu. Não precisa entender de programação.
+labels: [defeito]
+body:
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu?
+      description: O que você fez, o que esperava e o que apareceu. Um print ajuda muito. Cubra nomes de clientes, números de conta e chaves.
+    validations:
+      required: true
+  - type: dropdown
+    id: onde
+    attributes:
+      label: Onde o programa está rodando?
+      options: [Servidor com Docker, Servidor sem Docker, Mac, Linux no meu computador, Windows, Não sei]
+    validations:
+      required: true
+  - type: dropdown
+    id: parte
+    attributes:
+      label: Em que parte parou?
+      options: [Instalação, Acesso ao Google Ads, Mensagem que não chegou, Botões do Telegram, Sugestões da IA, Outra]
+  - type: input
+    id: versao
+    attributes:
+      label: Versão
+      description: Está no topo do arquivo CHANGELOG.md, na pasta do programa. Se não achar, conte quando baixou.
+  - type: textarea
+    id: registro
+    attributes:
+      label: O que está escrito no terminal?
+      description: Copie as últimas linhas do terminal ou do arquivo negativacao.log. Antes de enviar, apague nomes de clientes, números de conta e chaves.
+      render: text
