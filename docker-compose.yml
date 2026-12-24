@@ -1,31 +1,25 @@
+# A pasta inteira entra no contêiner só para leitura: código, configurações e chaves.
+# O histórico das decisões é o único lugar onde o programa escreve. Não precisa editar nada aqui.
+x-programa: &programa
+  build: .
+  image: negativacao-ia
+  environment:
+    PYTHONUNBUFFERED: "1"
+    TZ: America/Sao_Paulo
+  volumes:
+    - .:/app:ro
+    - ./termos_processados:/app/termos_processados
+
 services:
+  # Escuta os botões do Telegram, sempre ligado
   listener:
-    build: .
+    <<: *programa
     container_name: negativacao-listener
     restart: unless-stopped
-    env_file: .env
-    environment:
-      - PYTHONUNBUFFERED=1
-    volumes:
-      - ./termos_processados:/app/termos_processados
-      - ./config.yaml:/app/config.yaml:ro
-      # Uma linha por agência, com o apelido real no lugar de minhaagencia
-      - ./google-ads-minhaagencia.yaml:/app/google-ads-minhaagencia.yaml:ro
-      # Só para quem usa contexto do Drive; sem ele, apague a linha abaixo
-      - ./credentials.json:/app/credentials.json:ro
 
+  # Faz a análise do dia e encerra. Quem chama é o agendador do servidor
   analyzer:
-    build: .
+    <<: *programa
     container_name: negativacao-analyzer
     profiles: ["cron"]
-    env_file: .env
-    environment:
-      - PYTHONUNBUFFERED=1
     command: python main.py
-    volumes:
-      - ./termos_processados:/app/termos_processados
-      - ./config.yaml:/app/config.yaml:ro
-      # Uma linha por agência, com o apelido real no lugar de minhaagencia
-      - ./google-ads-minhaagencia.yaml:/app/google-ads-minhaagencia.yaml:ro
-      # Só para quem usa contexto do Drive; sem ele, apague a linha abaixo
-      - ./credentials.json:/app/credentials.json:ro

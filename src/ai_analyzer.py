@@ -3,10 +3,11 @@ Módulo para análise de termos de pesquisa com IA (Claude Sonnet).
 Classifica termos como: NEGATIVAR, MANTER ou DÚVIDA.
 """
 import json
-import re
-from typing import Dict, List, Optional
+from typing import Optional
 
 import anthropic
+
+from src.ngram_analyzer import totals
 
 
 PROMPT_NEGATION = """Voce e um gestor de trafego pago SENIOR especializado em Google Ads para clinicas medicas e servicos profissionais no Brasil. Voce trabalha com essas contas ha meses e conhece cada cliente.
@@ -121,7 +122,7 @@ class AIAnalyzer:
                       existing_negatives: list,
                       location_targets: list = None,
                       positive_keywords: list = None,
-                      ngram_patterns: str = "") -> Optional[dict]:
+                      ngram_patterns: str = "") -> dict:
         """
         Analisa termos de pesquisa com contexto completo.
 
@@ -135,7 +136,10 @@ class AIAnalyzer:
             positive_keywords: Lista de strings com keywords positivas ativas
 
         Returns:
-            Dict com 'negativar', 'manter', 'duvida' ou None se erro
+            Dict com 'negativar', 'manter' e 'duvida'
+
+        Raises:
+            RuntimeError: a IA não respondeu o que foi pedido. A mensagem diz por quê
         """
         # Formatar termos para o prompt
         termos_lines = []
@@ -149,13 +153,13 @@ class AIAnalyzer:
 
         # Formatar histórico
         hist_neg = '\n'.join(
-            f"- \"{h['term']}\" — {h.get('motivo', '')}"
-            for h in history.get('negativados_recentes', [])
+            f"- \"{h['term']}\": {h['motivo']}"
+            for h in history['negativados_recentes']
         ) or "Nenhum historico ainda."
 
         hist_rej = '\n'.join(
-            f"- \"{h['term']}\" — {h.get('motivo', '')}"
-            for h in history.get('rejeitados', [])
+            f"- \"{h['term']}\": {h['motivo']}"
+            for h in history['rejeitados']
         ) or "Nenhuma rejeicao."
 
         # Formatar negativos existentes
@@ -197,89 +201,86 @@ class AIAnalyzer:
             ngram_patterns=ngram_patterns or "Nenhum padrao recorrente detectado.",
         )
 
-        try:
-            params = {
-                "model": self.model,
-                "max_tokens": self.max_tokens,
-                "messages": [{"role": "user", "content": prompt}],
-            }
-            if self.effort:
-                params["output_config"] = {"effort": self.effort}
-            response = self.client.messages.create(**params)
-
-            self.total_input_tokens += response.usage.input_tokens
-            self.total_output_tokens += response.usage.output_tokens
-
-            if response.stop_reason == "max_tokens":
-                print(f"[ERRO] Resposta cortada para {client_name}: "
-                      f"aumente max_tokens_resposta no config.yaml")
-                return None
-            if response.stop_reason == "refusal":
-                print(f"[ERRO] A IA recusou a análise de {client_name}")
-                return None
-
-            # A resposta pode começar com um bloco de raciocínio: usar só os de texto
-            texto = "".join(b.text for b in response.content if b.type == "text")
-            result = self._parse_response(texto)
-
-            if result:
-                # Enriquecer com métricas dos termos originais
-                terms_map = {t['term'].lower(): t for t in search_terms}
-                for category in ['negativar', 'duvida']:
-                    for item in result.get(category, []):
-                        original = terms_map.get(item['term'].lower(), {})
-                        item['spend'] = item.get('spend', 0) or original.get('spend', 0)
-                        item['conversions'] = item.get('conversions', 0) or original.get('conversions', 0)
-                        item['clicks'] = original.get('clicks', 0)
-                        item['campaign'] = original.get('campaign', '')
-                        item['campaign_id'] = original.get('campaign_id', 0)
-                        # Propagar lista de todas as campanhas onde o termo aparece
-                        item['campaigns'] = original.get('campaigns', [{'id': item['campaign_id'], 'name': item['campaign']}])
-
-            return result
-
-        except anthropic.NotFoundError as e:
-            print(f"[ERRO] O modelo {self.model} não está disponível. "
-                  f"Troque modelo_ia no config.yaml. Detalhe: {e}")
-            return None
-        except Exception as e:
-            print(f"[ERRO] Claude API para {client_name}: {e}")
-            return None
-
-    def _parse_response(self, text: str) -> Optional[dict]:
-        """Tenta parsear JSON da resposta da IA com fallbacks"""
-        # Tentar parse direto
-        try:
-            return json.loads(text)
-        except json.JSONDecodeError:
-            pass
-
-        # Tentar extrair JSON de dentro de markdown
-        json_match = re.search(r'```(?:json)?\s*(\{.*?\})\s*```', text, re.DOTALL)
-        if json_match:
-            try:
-                return json.loads(json_match.group(1))
-            except json.JSONDecodeError:
-                pass
-
-        # Tentar encontrar o JSON em qualquer lugar do texto
-        brace_start = text.find('{')
-        brace_end = text.rfind('}')
-        if brace_start >= 0 and brace_end > brace_start:
-            try:
-                return json.loads(text[brace_start:brace_end + 1])
-            except json.JSONDecodeError:
-                pass
-
-        print(f"[ERRO] Não foi possível parsear resposta da IA: {text[:200]}...")
-        return None
-
-    def get_token_usage(self) -> dict:
-        """Retorna uso total de tokens na sessão"""
-        return {
-            'input_tokens': self.total_input_tokens,
-            'output_tokens': self.total_output_tokens,
+        params = {
+            "model": self.model,
+            "max_tokens": self.max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
         }
+        if self.effort:
+            params["output_config"] = {"effort": self.effort}
+        try:
+            response = self.client.messages.create(**params)
+        except anthropic.NotFoundError as e:
+            raise RuntimeError(f"o modelo {self.model} não está disponível: troque modelo_ia no config.yaml") from e
+
+        self.total_input_tokens += response.usage.input_tokens
+        self.total_output_tokens += response.usage.output_tokens
+
+        if response.stop_reason == "max_tokens":
+            raise RuntimeError("a resposta da IA foi cortada: aumente max_tokens_resposta no config.yaml")
+        if response.stop_reason == "refusal":
+            raise RuntimeError("a IA recusou esta análise")
+
+        # A resposta pode começar com um bloco de raciocínio: usar só os de texto
+        return self._parse_response("".join(b.text for b in response.content if b.type == "text"))
+
+    def _parse_response(self, text: str) -> dict:
+        """Lê o JSON da resposta da IA, sozinho ou no meio de outro texto"""
+        try:
+            return json.loads(text[text.find('{'):text.rfind('}') + 1])
+        except json.JSONDecodeError as e:
+            print(f"[ERRO] Resposta da IA: {text[:200]}...")
+            raise RuntimeError("a IA respondeu fora do formato combinado") from e
+
+
+def review(analysis: dict, new_terms: list, searches: list,
+           positive_keywords: list, protected: list, refused: set) -> dict:
+    """
+    Confere as sugestões da IA com os números da conta, antes de a pessoa ver.
+
+    Gasto, cliques e conversões vêm das buscas que o negativo bloqueia, nunca do que a IA escreveu.
+    O que a pessoa já recusou não volta. O que pode custar venda vai para DÚVIDA, com o motivo.
+
+    Args:
+        analysis: Resposta da IA
+        new_terms: Termos que a IA analisou, com 'campaigns'
+        searches: Todas as buscas do período, inclusive as já decididas
+        positive_keywords: Palavras-chave que o cliente paga
+        protected: Palavras protegidas do config.yaml
+        refused: Termos que a pessoa decidiu não negativar, em minúsculas
+    """
+    originals = {t['term'].lower(): t for t in new_terms}
+    all_campaigns = list({c['id']: c for t in new_terms for c in t['campaigns']}.values())
+    result = {'negativar': [], 'duvida': [], 'manter': analysis.get('manter') or []}
+
+    for category in ('negativar', 'duvida'):
+        for item in analysis.get(category) or []:
+            term = item['term'].lower()
+            if term in refused:
+                continue
+            item['match_type'] = 'EXACT' if item.get('match_type') == 'EXACT' else 'PHRASE'
+            item.update(totals([item], searches))
+            # Padrão não é uma busca da lista: vale para todas as campanhas da análise
+            item['is_pattern'] = term not in originals
+            item['campaigns'] = all_campaigns if item['is_pattern'] else originals[term]['campaigns']
+
+            risk = _risk(item, positive_keywords, protected)
+            if risk:
+                item['motivo'] = f"{risk}. {item.get('motivo') or ''}".strip()
+            result['duvida' if risk else category].append(item)
+
+    return result
+
+
+def _risk(item: dict, positive_keywords: list, protected: list) -> str:
+    """Por que este negativo não pode entrar em "Aprovar Todos", ou '' se pode"""
+    conflicts = check_conflicts([item], positive_keywords)
+    if conflicts:
+        return f"CONFLITO: bloqueia a palavra-chave '{conflicts[0]['positive']}'"
+    word = next((p for p in protected if p.lower() in item['term'].lower()), None)
+    if word:
+        return f"PROTEGIDO: contém '{word}'"
+    return "JÁ CONVERTEU" if item['conversions'] else ""
 
 
 def check_conflicts(negatives: list, positive_keywords: list) -> list:

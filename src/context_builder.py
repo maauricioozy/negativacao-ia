@@ -3,7 +3,6 @@ Módulo para construir contexto do cliente a partir do Google Drive.
 Lê resumos de Zoom e conversas de WhatsApp para alimentar a IA.
 Adaptado do DriveContextReader de ai_context.py.
 """
-import os
 import re
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
@@ -31,7 +30,8 @@ class ContextBuilder:
         if cache_key in self._folder_cache:
             return self._folder_cache[cache_key]
 
-        query = f"name = '{folder_name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+        safe_name = folder_name.replace("'", "\\'")
+        query = f"name = '{safe_name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
         if parent_id:
             query += f" and '{parent_id}' in parents"
 
@@ -171,7 +171,8 @@ class ContextBuilder:
                     if line.startswith('---') or line.startswith('conversa:') or line.startswith('tipo:'):
                         continue
 
-                    match = re.match(r'\[(\d{2}/\d{2}/\d{4})[,\s]', line)
+                    # O iPhone exporta "[24/12/2026, 08:15:30] Ana: oi" e o Android, "24/12/2026 08:15 - Ana: oi"
+                    match = re.match(r'\[?(\d{2}/\d{2}/\d{4})[,\s]', line)
                     if not match:
                         continue
 

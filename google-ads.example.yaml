@@ -1,16 +1,17 @@
 # ============================================================
-#  Google Ads API - credenciais do OAuth
+#  Acesso ao Google Ads: um arquivo destes por agência
 # ============================================================
 #
-# Copie este arquivo para google-ads-minhaagencia.yaml (um por agencia).
-# Gere o refresh_token com o script oficial da Google:
-# https://developers.google.com/google-ads/api/docs/oauth/cloud-project
-#
-# Formato padrao do SDK google-ads Python.
+# Copie para google-ads-minhaagencia.yaml, com o seu apelido no lugar de minhaagencia.
+# O passo a passo para criar o credentials.json está na etapa 5 do SETUP.md.
 
-developer_token: SEU_DEVELOPER_TOKEN_AQUI
-client_id: XXXXXXXXXXXX.apps.googleusercontent.com
-client_secret: SEU_CLIENT_SECRET_AQUI
-refresh_token: SEU_REFRESH_TOKEN_AQUI
-login_customer_id: "0000000000"   # MCC ID sem tracos
+# Chave da conta de serviço do Google Cloud. A mesma serve para o Google Ads e para o Drive
+json_key_file_path: credentials.json
+
+# Sua conta de administrador (MCC), só números. Sem MCC, use o número da própria conta de anúncios
+login_customer_id: "0000000000"
+
 use_proto_plus: True
+
+# Já usava client_id, client_secret e refresh_token? Continuam valendo no lugar de json_key_file_path.
+# O developer_token não é mais usado: o Google o encerrou em 9 de setembro de 2026.

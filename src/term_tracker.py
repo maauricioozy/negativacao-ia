@@ -4,6 +4,7 @@ Mantém JSON por cliente com termos negativados, aprovados e rejeitados.
 """
 import json
 import os
+import re
 import time
 from contextlib import contextmanager
 from datetime import datetime
@@ -23,8 +24,8 @@ class TermTracker:
         os.makedirs(storage_dir, exist_ok=True)
 
     def _get_filepath(self, client_slug: str) -> str:
-        """Gera caminho do arquivo JSON para o cliente"""
-        safe_name = client_slug.lower().replace(' ', '-').replace('|', '').replace('.', '')
+        """Gera caminho do arquivo JSON para o cliente, sem os sinais que um nome de arquivo não aceita"""
+        safe_name = re.sub(r'[\\/:*?"<>|.]', '', client_slug.lower().replace(' ', '-'))
         return os.path.join(self.storage_dir, f"{safe_name}.json")
 
     @contextmanager
@@ -76,8 +77,10 @@ class TermTracker:
     def _save(self, client_slug: str, data: dict):
         """Salva dados do cliente"""
         filepath = self._get_filepath(client_slug)
-        with open(filepath, 'w', encoding='utf-8') as f:
+        # Grava ao lado e troca no fim: uma queda no meio não apaga o histórico
+        with open(filepath + '.tmp', 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(filepath + '.tmp', filepath)
 
     def get_processed_terms(self, client_slug: str) -> set:
         """Retorna set de todos os termos já processados (negativados + aprovados + rejeitados)"""
@@ -87,6 +90,12 @@ class TermTracker:
         terms.update(data.get('aprovados', {}).keys())
         terms.update(data.get('rejeitados', {}).keys())
         return terms
+
+    def get_refused_terms(self, client_slug: str) -> set:
+        """Termos que a pessoa viu e decidiu não negativar. Os que a IA manteve sozinha ficam de fora"""
+        data = self._load(client_slug)
+        kept = {t for t, info in data['aprovados'].items() if info['aprovado_por'] not in ('ia', 'sistema')}
+        return kept | set(data['rejeitados'])
 
     def filter_new_terms(self, client_slug: str, search_terms: list,
                          existing_negatives: list, positive_keywords: list) -> list:
@@ -131,7 +140,7 @@ class TermTracker:
         return new_terms
 
     def save_pending(self, client_slug: str, analysis: dict, message_id: int,
-                     chat_id: str, terms_data: list):
+                     chat_id: int, terms_data: list):
         """
         Salva análise pendente de aprovação.
 
@@ -140,7 +149,7 @@ class TermTracker:
             analysis: Resultado da análise da IA
             message_id: ID da mensagem no Telegram
             chat_id: ID do chat no Telegram
-            terms_data: Dados completos dos termos (search terms + métricas)
+            terms_data: Todas as buscas do período, com as métricas
         """
         filepath = self._get_filepath(client_slug)
         with self._file_lock(filepath):
@@ -160,15 +169,16 @@ class TermTracker:
         return data.get('pendentes', {})
 
     def approve_terms(self, client_slug: str, terms_to_negate: list,
-                      terms_to_keep: list, approved_by: str):
+                      terms_to_keep: list, approved_by: str, rejected: list = ()):
         """
-        Registra aprovação: termos negativados e termos mantidos (bons).
+        Registra a decisão: termos negativados, mantidos (bons) e recusados.
 
         Args:
             client_slug: Identificador do cliente
             terms_to_negate: Lista de dicts com termos que foram negativados
             terms_to_keep: Lista de strings com termos mantidos (bons)
             approved_by: Username de quem aprovou
+            rejected: Lista de dicts com as sugestões recusadas. A IA recebe esta lista na próxima análise
         """
         filepath = self._get_filepath(client_slug)
         with self._file_lock(filepath):
@@ -181,7 +191,7 @@ class TermTracker:
                     'data': now,
                     'tipo': term_info.get('match_type', 'PHRASE'),
                     'motivo': term_info.get('motivo', ''),
-                    'campanha': term_info.get('campaign', ''),
+                    'campanha': ', '.join(c['name'] for c in term_info.get('campaigns', [])),
                     'aprovado_por': approved_by,
                 }
 
@@ -192,39 +202,24 @@ class TermTracker:
                     'aprovado_por': approved_by,
                 }
 
+            for term_info in rejected:
+                data['rejeitados'][term_info['term'].lower()] = {
+                    'data': now,
+                    'motivo': term_info.get('motivo', ''),
+                    'rejeitado_por': approved_by,
+                }
+
             # Limpar pendentes
             data['pendentes'] = {}
             self._save(client_slug, data)
 
-    def ignore_all(self, client_slug: str, terms: list, ignored_by: str):
-        """
-        Marca todos os termos como aprovados (bons) quando o usuário ignora.
-        """
-        filepath = self._get_filepath(client_slug)
-        with self._file_lock(filepath):
+    def keep_terms(self, client_slug: str, terms: list, kept_by: str):
+        """Registra termos bons, para não voltarem na próxima análise. Uma análise pendente continua pendente"""
+        with self._file_lock(self._get_filepath(client_slug)):
             data = self._load(client_slug)
             now = datetime.now().isoformat()
-
             for term in terms:
-                term_lower = term.lower() if isinstance(term, str) else term['term'].lower()
-                data['aprovados'][term_lower] = {
-                    'data': now,
-                    'aprovado_por': ignored_by,
-                }
-
-            data['pendentes'] = {}
-            self._save(client_slug, data)
-
-    def reject_term(self, client_slug: str, term: str, reason: str, rejected_by: str):
-        """Registra rejeição de sugestão (IA sugeriu negativar mas usuário discordou)"""
-        filepath = self._get_filepath(client_slug)
-        with self._file_lock(filepath):
-            data = self._load(client_slug)
-            data['rejeitados'][term.lower()] = {
-                'data': datetime.now().isoformat(),
-                'motivo': reason,
-                'rejeitado_por': rejected_by,
-            }
+                data['aprovados'][term.lower()] = {'data': now, 'aprovado_por': kept_by}
             self._save(client_slug, data)
 
     def record_savings(self, client_slug: str, amount: float):

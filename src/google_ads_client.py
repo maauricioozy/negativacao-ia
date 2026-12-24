@@ -2,8 +2,28 @@
 Módulo para integração com Google Ads API
 Extrai search terms e aplica negativos.
 """
+import re
+
 from google.ads.googleads.client import GoogleAdsClient
 from google.ads.googleads.errors import GoogleAdsException
+
+# Regras do Google para o texto de uma palavra-chave:
+# https://developers.google.com/google-ads/api/docs/targeting/criteria
+_REFUSED_SYMBOLS = re.compile(r'[,!@%^()={};~`<>?\\|×]')
+_MAX_WORDS, _MAX_CHARS = 10, 80
+
+
+def fit_to_google(term: str, match_type: str) -> tuple:
+    """
+    Ajusta uma busca às regras de palavra-chave, porque um único termo recusado derruba o lote inteiro.
+
+    Símbolo recusado vira espaço. Busca comprida vira FRASE com as primeiras palavras, que também a bloqueia.
+    """
+    words = _REFUSED_SYMBOLS.sub(' ', term).split()
+    kept = words[:_MAX_WORDS]
+    while len(' '.join(kept)) > _MAX_CHARS:
+        kept.pop()
+    return ' '.join(kept), match_type if kept == words else 'PHRASE'
 
 
 class GoogleAdsNegation:
@@ -11,6 +31,14 @@ class GoogleAdsNegation:
 
     def __init__(self, config_file: str):
         self.client = GoogleAdsClient.load_from_storage(config_file)
+
+    def _search(self, customer_id: str, query: str) -> list:
+        """Consulta a conta. Se o Google recusa, a análise do cliente para, em vez de seguir sem os dados"""
+        try:
+            service = self.client.get_service("GoogleAdsService")
+            return list(service.search(customer_id=customer_id.replace('-', ''), query=query))
+        except GoogleAdsException as ex:
+            raise RuntimeError(f"o Google Ads recusou a consulta: {ex.failure.errors[0].message}") from ex
 
     def get_search_terms(self, customer_id: str, date_start: str, date_end: str) -> list:
         """
@@ -22,138 +50,71 @@ class GoogleAdsNegation:
             date_end: Data final (YYYY-MM-DD)
 
         Returns:
-            Lista de dicts com termos de pesquisa e métricas
+            Lista de dicts com termos de pesquisa e métricas, uma linha por campanha e grupo
         """
-        customer_id = customer_id.replace('-', '')
-        ds = date_start.replace('-', '')
-        de = date_end.replace('-', '')
-
-        try:
-            ga_service = self.client.get_service("GoogleAdsService")
-
-            query = f"""
-                SELECT
-                    search_term_view.search_term,
-                    search_term_view.status,
-                    campaign.name,
-                    campaign.id,
-                    campaign.advertising_channel_type,
-                    ad_group.name,
-                    metrics.cost_micros,
-                    metrics.impressions,
-                    metrics.clicks,
-                    metrics.conversions
-                FROM search_term_view
-                WHERE segments.date BETWEEN '{ds}' AND '{de}'
-                    AND metrics.cost_micros > 0
-                ORDER BY metrics.cost_micros DESC
-            """
-
-            response = ga_service.search(customer_id=customer_id, query=query)
-
-            results = []
-            for row in response:
-                spend = row.metrics.cost_micros / 1_000_000
-                campaign_type = row.campaign.advertising_channel_type.name
-                results.append({
-                    'term': row.search_term_view.search_term,
-                    'status': row.search_term_view.status.name,
-                    'campaign': row.campaign.name,
-                    'campaign_id': row.campaign.id,
-                    'campaign_type': campaign_type,
-                    'ad_group': row.ad_group.name,
-                    'spend': round(spend, 2),
-                    'impressions': row.metrics.impressions,
-                    'clicks': row.metrics.clicks,
-                    'conversions': round(row.metrics.conversions, 1),
-                })
-
-            return results
-
-        except GoogleAdsException as ex:
-            print(f"[ERRO] Search terms para {customer_id}:")
-            for error in ex.failure.errors:
-                print(f"  {error.message}")
-            return []
-        except Exception as e:
-            print(f"[ERRO] Inesperado em get_search_terms {customer_id}: {e}")
-            return []
+        rows = self._search(customer_id, f"""
+            SELECT
+                search_term_view.search_term,
+                search_term_view.status,
+                campaign.name,
+                campaign.id,
+                metrics.cost_micros,
+                metrics.clicks,
+                metrics.conversions
+            FROM search_term_view
+            WHERE segments.date BETWEEN '{date_start}' AND '{date_end}'
+                AND metrics.cost_micros > 0
+                AND campaign.status != 'REMOVED'
+            ORDER BY metrics.cost_micros DESC
+        """)
+        return [{
+            'term': row.search_term_view.search_term,
+            'status': row.search_term_view.status.name,
+            'campaign': row.campaign.name,
+            'campaign_id': row.campaign.id,
+            'spend': round(row.metrics.cost_micros / 1_000_000, 2),
+            'clicks': row.metrics.clicks,
+            'conversions': round(row.metrics.conversions, 1),
+        } for row in rows]
 
     def get_existing_negatives(self, customer_id: str) -> list:
         """
-        Busca keywords negativas já existentes na conta.
+        Busca keywords negativas já existentes nas campanhas.
 
         Returns:
-            Lista de strings com os termos negativos atuais
+            Lista de dicts com 'term', 'match_type' e 'campaign'
         """
-        customer_id = customer_id.replace('-', '')
-
-        try:
-            ga_service = self.client.get_service("GoogleAdsService")
-
-            query = """
-                SELECT
-                    campaign_criterion.keyword.text,
-                    campaign_criterion.keyword.match_type,
-                    campaign.name
-                FROM campaign_criterion
-                WHERE campaign_criterion.type = 'KEYWORD'
-                    AND campaign_criterion.negative = true
-            """
-
-            response = ga_service.search(customer_id=customer_id, query=query)
-
-            negatives = []
-            for row in response:
-                negatives.append({
-                    'term': row.campaign_criterion.keyword.text,
-                    'match_type': row.campaign_criterion.keyword.match_type.name,
-                    'campaign': row.campaign.name,
-                })
-
-            return negatives
-
-        except GoogleAdsException as ex:
-            print(f"[ERRO] Negativos existentes para {customer_id}:")
-            for error in ex.failure.errors:
-                print(f"  {error.message}")
-            return []
-        except Exception as e:
-            print(f"[ERRO] Inesperado em get_existing_negatives {customer_id}: {e}")
-            return []
+        rows = self._search(customer_id, """
+            SELECT
+                campaign_criterion.keyword.text,
+                campaign_criterion.keyword.match_type,
+                campaign.name
+            FROM campaign_criterion
+            WHERE campaign_criterion.type = 'KEYWORD'
+                AND campaign_criterion.negative = true
+        """)
+        return [{
+            'term': row.campaign_criterion.keyword.text,
+            'match_type': row.campaign_criterion.keyword.match_type.name,
+            'campaign': row.campaign.name,
+        } for row in rows]
 
     def get_positive_keywords(self, customer_id: str) -> list:
         """
-        Busca keywords positivas (adicionadas) na conta.
+        Busca as palavras-chave que o cliente paga. As negativas de grupo de anúncios ficam de fora.
 
         Returns:
-            Lista de strings com os termos positivos
+            Lista de strings, em minúsculas e sem repetição
         """
-        customer_id = customer_id.replace('-', '')
-
-        try:
-            ga_service = self.client.get_service("GoogleAdsService")
-
-            query = """
-                SELECT
-                    ad_group_criterion.keyword.text,
-                    ad_group_criterion.keyword.match_type
-                FROM ad_group_criterion
-                WHERE ad_group_criterion.type = 'KEYWORD'
-                    AND ad_group_criterion.status != 'REMOVED'
-            """
-
-            response = ga_service.search(customer_id=customer_id, query=query)
-
-            keywords = []
-            for row in response:
-                keywords.append(row.ad_group_criterion.keyword.text.lower())
-
-            return list(set(keywords))
-
-        except Exception as e:
-            print(f"[AVISO] Keywords positivas para {customer_id}: {e}")
-            return []
+        rows = self._search(customer_id, """
+            SELECT
+                ad_group_criterion.keyword.text
+            FROM ad_group_criterion
+            WHERE ad_group_criterion.type = 'KEYWORD'
+                AND ad_group_criterion.negative = false
+                AND ad_group_criterion.status != 'REMOVED'
+        """)
+        return sorted({row.ad_group_criterion.keyword.text.lower() for row in rows})
 
     def get_location_targets(self, customer_id: str) -> list:
         """
@@ -278,14 +239,13 @@ class GoogleAdsNegation:
 
     def apply_negatives(self, customer_id: str, negatives: list) -> dict:
         """
-        Aplica keywords negativas na conta via API.
-        Suporta 'campaigns' (lista) para aplicar em múltiplas campanhas por termo.
+        Aplica keywords negativas na conta via API, em todas as campanhas de cada termo.
+        O Google aplica tudo ou nada: se um termo é recusado, nenhum entra.
 
         Args:
             customer_id: ID do cliente
-            negatives: Lista de dicts com 'term', 'match_type', e
-                       'campaign_id' (single) ou 'campaigns' (lista de {'id': ..., 'name': ...})
-                       match_type: 'PHRASE' ou 'EXACT'
+            negatives: Lista de dicts com 'term', 'match_type' ('PHRASE' ou 'EXACT')
+                       e 'campaigns' (lista de {'id': ..., 'name': ...})
 
         Returns:
             dict com 'success': int, 'errors': list
@@ -293,45 +253,30 @@ class GoogleAdsNegation:
         customer_id = customer_id.replace('-', '')
         results = {'success': 0, 'errors': []}
 
-        if not negatives:
+        # (campanha, texto, tipo) -> termo original: dois termos podem virar o mesmo texto
+        wanted = {}
+        for neg in negatives:
+            text, match_type = fit_to_google(neg['term'], neg.get('match_type', 'PHRASE'))
+            for c in neg.get('campaigns', []):
+                if c.get('id'):
+                    wanted[c['id'], text, match_type] = neg['term']
+
+        if not wanted:
             return results
 
         try:
             campaign_criterion_service = self.client.get_service("CampaignCriterionService")
+            campaign_service = self.client.get_service("CampaignService")
 
             operations = []
-            for neg in negatives:
-                # Coletar todos os campaign_ids (single ou múltiplos)
-                campaign_ids = []
-                if neg.get('campaigns'):
-                    campaign_ids = [c['id'] for c in neg['campaigns'] if c.get('id')]
-                elif neg.get('campaign_id'):
-                    campaign_ids = [neg['campaign_id']]
-
-                if not campaign_ids:
-                    continue
-
-                for cid in campaign_ids:
-                    operation = self.client.get_type("CampaignCriterionOperation")
-                    criterion = operation.create
-
-                    criterion.campaign = self.client.get_service(
-                        "CampaignService"
-                    ).campaign_path(customer_id, cid)
-
-                    criterion.negative = True
-                    criterion.keyword.text = neg['term']
-
-                    match_type_enum = self.client.enums.KeywordMatchTypeEnum
-                    if neg.get('match_type', 'PHRASE') == 'EXACT':
-                        criterion.keyword.match_type = match_type_enum.EXACT
-                    else:
-                        criterion.keyword.match_type = match_type_enum.PHRASE
-
-                    operations.append(operation)
-
-            if not operations:
-                return results
+            for cid, text, match_type in wanted:
+                operation = self.client.get_type("CampaignCriterionOperation")
+                criterion = operation.create
+                criterion.campaign = campaign_service.campaign_path(customer_id, cid)
+                criterion.negative = True
+                criterion.keyword.text = text
+                criterion.keyword.match_type = self.client.enums.KeywordMatchTypeEnum[match_type]
+                operations.append(operation)
 
             response = campaign_criterion_service.mutate_campaign_criteria(
                 customer_id=customer_id,
@@ -342,8 +287,12 @@ class GoogleAdsNegation:
             print(f"[OK] {results['success']} negativos aplicados para {customer_id}")
 
         except GoogleAdsException as ex:
+            terms = list(wanted.values())
             for error in ex.failure.errors:
-                results['errors'].append(error.message)
+                # O primeiro passo do caminho do erro diz qual operação, e assim qual termo, o Google recusou
+                path = error.location.field_path_elements
+                term = f'"{terms[path[0].index]}": ' if path and path[0].field_name == 'operations' else ''
+                results['errors'].append(term + error.message)
             print(f"[ERRO] Ao negativar para {customer_id}: {results['errors']}")
         except Exception as e:
             results['errors'].append(str(e))

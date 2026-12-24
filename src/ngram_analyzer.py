@@ -88,6 +88,23 @@ def analyze_ngrams(search_terms, min_frequency=2, max_results=15):
     return patterns[:max_results]
 
 
+def blocks(negative, term):
+    """O negativo bloqueia esta busca? Frase pega quem contém as palavras na mesma ordem; exata, só a busca igual"""
+    neg, term = negative['term'].lower(), term.lower()
+    return neg == term if negative.get('match_type') == 'EXACT' else f' {neg} ' in f' {term} '
+
+
+def totals(negatives, terms):
+    """Soma gasto, cliques e conversões das buscas que estes negativos bloqueiam, sem contar a mesma busca duas vezes"""
+    hit = [t for t in terms if any(blocks(n, t['term']) for n in negatives)]
+    return {k: round(sum(t[k] for t in hit), 2) for k in ('spend', 'clicks', 'conversions')}
+
+
+def weekly_spend(negatives, terms, days):
+    """Gasto por semana das buscas que estes negativos bloqueiam. `terms` são as buscas dos últimos `days` dias"""
+    return round(totals(negatives, terms)['spend'] * 7 / days, 2)
+
+
 def _remove_redundant(patterns):
     """Remove n-grams menores que são substring de maiores com mesma frequência"""
     to_remove = set()

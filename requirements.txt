@@ -1,5 +1,5 @@
 # Google Ads API
-google-ads>=29.0.0
+google-ads>=35.2.0
 
 # Google Drive API
 google-api-python-client>=2.100.0

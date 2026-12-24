@@ -1,9 +1,6 @@
 # O projeto roda em Linux e Docker: um .env com quebra de linha do Windows estraga as chaves
 * text=auto eol=lf
 
-# Quem já instalou editou este arquivo para pôr o apelido da agência. Mudar a quebra de linha travaria o git pull.
-docker-compose.yml -text
-
 # O ZIP de cada versão não leva o que só serve para mexer no código
 /.gitattributes export-ignore
 /.gitignore export-ignore
