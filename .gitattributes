@@ -3,7 +3,6 @@
 
 # O ZIP de cada versão não leva o que só serve para mexer no código
 /.gitattributes export-ignore
-/.gitignore export-ignore
 /.github export-ignore
 /testes export-ignore
 

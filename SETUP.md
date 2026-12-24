@@ -26,7 +26,7 @@ Se você é o Claude Code, siga estas regras do começo ao fim:
 4. Não apague nem substitua um arquivo que já existe sem perguntar.
 5. Não mude o código para uma etapa passar. Leia a mensagem de erro e procure em [Se algo der errado](#se-algo-der-errado).
 6. Nada vai para a conta de anúncios sem o toque da pessoa no Telegram. Não negative termos por outro caminho.
-7. Escreva em português, com acentos e frases curtas. Explique cada termo técnico na primeira vez que ele aparecer.
+7. Escreva no idioma da pessoa, com frases curtas. Explique cada termo técnico na primeira vez que ele aparecer.
 
 ## Etapa 1: baixar e preparar
 
@@ -34,6 +34,8 @@ Se você é o Claude Code, siga estas regras do começo ao fim:
 git clone https://github.com/maauricioozy/negativacao-ia.git
 cd negativacao-ia
 ```
+
+Prefere o ZIP? Baixe o [`negativacao-ia.zip`](https://github.com/maauricioozy/negativacao-ia/releases/latest/download/negativacao-ia.zip), extraia e abra o terminal dentro da pasta.
 
 Escolha um destes dois caminhos e fique nele até o fim.
 
